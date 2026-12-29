@@ -1,12 +1,8 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
-import com.mongodb.MongoWriteException;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateAlertRuleException;
 import com.thinklab.domain.exception.InvalidAlertRuleStatusException;
@@ -17,11 +13,9 @@ import com.thinklab.domain.repository.AlertRuleRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertRuleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertRuleDocument.AlertRulePersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertRuleDocument.AuditEntryDocument;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +23,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -40,29 +33,19 @@ import java.util.UUID;
 public class AlertRuleMongoRepositoryAdapter implements AlertRuleRepository {
 
     private static final Logger log = LoggerFactory.getLogger(AlertRuleMongoRepositoryAdapter.class);
-    static final String DEFAULT_DATABASE = "thinklab_it_alerting_db";
     static final String COLLECTION_NAME = "alert_rules";
-    static final int DUPLICATE_KEY = 11000;
     private static final String FIELD_ID = "_id";
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public AlertRuleMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : DEFAULT_DATABASE;
+    public AlertRuleMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<AlertRuleDocument> getCollection() {
-        return mongoClient.getDatabase(database).getCollection(COLLECTION_NAME, AlertRuleDocument.class).withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, AlertRuleDocument.class);
     }
 
     @Override
@@ -71,8 +54,7 @@ public class AlertRuleMongoRepositoryAdapter implements AlertRuleRepository {
 
         return Mono.from(getCollection().insertOne(AlertRulePersistenceMapper.toDocument(rule)))
                 .map(result -> rule)
-                .onErrorMap(MongoWriteException.class, error -> error.getError().getCode() == DUPLICATE_KEY
-                        ? new DuplicateAlertRuleException("An alert rule named '" + rule.getName() + "' already exists in this organisation.") : error);
+                .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertRuleException("An alert rule named '" + rule.getName() + "' already exists in this organisation."));
     }
 
     @Override
@@ -110,8 +92,7 @@ public class AlertRuleMongoRepositoryAdapter implements AlertRuleRepository {
                 .flatMap(result -> result.getMatchedCount() == 0
                         ? Mono.error(new InvalidAlertRuleStatusException("AlertRule was changed by someone else while this change was being recorded; read it again and retry."))
                         : Mono.<Void>empty())
-                .onErrorMap(MongoWriteException.class, error -> error.getError().getCode() == DUPLICATE_KEY
-                        ? new DuplicateAlertRuleException("An alert rule named '" + rule.getName() + "' already exists in this organisation.") : error);
+                .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertRuleException("An alert rule named '" + rule.getName() + "' already exists in this organisation."));
     }
 
     @Override

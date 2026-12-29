@@ -1,12 +1,8 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
-import com.mongodb.MongoWriteException;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateAlertException;
 import com.thinklab.domain.exception.InvalidAlertStatusException;
@@ -17,11 +13,9 @@ import com.thinklab.domain.repository.AlertRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AlertPersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AuditEntryDocument;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +26,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -49,22 +42,14 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public AlertMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : AlertRuleMongoRepositoryAdapter.DEFAULT_DATABASE;
+    public AlertMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<AlertDocument> getCollection() {
-        return mongoClient.getDatabase(database).getCollection(COLLECTION_NAME, AlertDocument.class).withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, AlertDocument.class);
     }
 
     @Override
@@ -73,8 +58,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
 
         return Mono.from(getCollection().insertOne(AlertPersistenceMapper.toDocument(alert)))
                 .map(result -> alert)
-                .onErrorMap(MongoWriteException.class, error -> error.getError().getCode() == AlertRuleMongoRepositoryAdapter.DUPLICATE_KEY
-                        ? new DuplicateAlertException("An alert is already open for that check.") : error);
+                .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertException("An alert is already open for that check."));
     }
 
     @Override
@@ -124,8 +108,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
                 .flatMap(result -> result.getMatchedCount() == 0
                         ? Mono.error(new InvalidAlertStatusException("Alert was changed by someone else while this change was being recorded; read it again and retry."))
                         : Mono.<Void>empty())
-                .onErrorMap(MongoWriteException.class, error -> error.getError().getCode() == AlertRuleMongoRepositoryAdapter.DUPLICATE_KEY
-                        ? new DuplicateAlertException("An alert is already open for that check.") : error);
+                .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertException("An alert is already open for that check."));
     }
 
     @Override

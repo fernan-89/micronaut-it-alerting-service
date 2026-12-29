@@ -1,11 +1,8 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.InvalidMaintenanceWindowStatusException;
 import com.thinklab.domain.model.MaintenanceWindow;
@@ -15,17 +12,13 @@ import com.thinklab.domain.repository.MaintenanceWindowRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.MaintenanceWindowDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.MaintenanceWindowDocument.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.MaintenanceWindowDocument.MaintenanceWindowPersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -40,22 +33,14 @@ public class MaintenanceWindowMongoRepositoryAdapter implements MaintenanceWindo
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public MaintenanceWindowMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : AlertRuleMongoRepositoryAdapter.DEFAULT_DATABASE;
+    public MaintenanceWindowMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<MaintenanceWindowDocument> getCollection() {
-        return mongoClient.getDatabase(database).getCollection(COLLECTION_NAME, MaintenanceWindowDocument.class).withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, MaintenanceWindowDocument.class);
     }
 
     @Override

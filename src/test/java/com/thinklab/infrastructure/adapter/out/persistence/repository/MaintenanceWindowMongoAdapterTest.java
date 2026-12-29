@@ -11,6 +11,7 @@ import com.thinklab.domain.model.MaintenanceWindow;
 import com.thinklab.domain.model.MaintenanceWindow.WindowStatus;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.MaintenanceWindowDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.MaintenanceWindowDocument.MaintenanceWindowPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -116,12 +117,12 @@ class MaintenanceWindowMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("create, read one and list are scoped to the organisation; the URI may omit the database")
+    @DisplayName("create, read one and list are scoped to the organisation")
     void lookups() {
         MaintenanceWindow window = window(null);
         when(windows.insertOne(any(MaintenanceWindowDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
         finds(window);
-        MaintenanceWindowMongoRepositoryAdapter adapter = new MaintenanceWindowMongoRepositoryAdapter(client, "mongodb://localhost:27017");
+        MaintenanceWindowMongoRepositoryAdapter adapter = new MaintenanceWindowMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(window)).expectNext(window).verifyComplete();
         StepVerifier.create(adapter.findById(window.getId(), org)).assertNext(found -> assertEquals(window.getId(), found.getId())).verifyComplete();
@@ -139,7 +140,7 @@ class MaintenanceWindowMongoAdapterTest {
         MaintenanceWindow window = window(null);
         finds(window);
 
-        StepVerifier.create(new MaintenanceWindowMongoRepositoryAdapter(client, URI).findCurrent(org, NOW)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(new MaintenanceWindowMongoRepositoryAdapter(new ServiceDatabase(client, URI)).findCurrent(org, NOW)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(windows).find(filter.capture());
@@ -155,7 +156,7 @@ class MaintenanceWindowMongoAdapterTest {
         when(windows.updateOne(any(Bson.class), any(Bson.class)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(0, 0L, null)));
-        MaintenanceWindowMongoRepositoryAdapter adapter = new MaintenanceWindowMongoRepositoryAdapter(client, URI);
+        MaintenanceWindowMongoRepositoryAdapter adapter = new MaintenanceWindowMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(window, WindowStatus.ACTIVE, entry)).verifyComplete();
         StepVerifier.create(adapter.save(window, WindowStatus.ACTIVE, entry)).expectError(InvalidMaintenanceWindowStatusException.class).verify();
@@ -165,11 +166,5 @@ class MaintenanceWindowMongoAdapterTest {
         verify(windows, times(2)).updateOne(guard.capture(), update.capture());
         assertTrue(guard.getAllValues().get(0).toString().contains("ACTIVE") && guard.getAllValues().get(0).toString().contains("organisationId"));
         assertTrue(update.getAllValues().get(0).toString().contains("CANCELLED") && update.getAllValues().get(0).toString().contains("auditTrail"));
-    }
-
-    @Test
-    @DisplayName("the adapter refuses a missing URI")
-    void nullUri() {
-        assertThrows(NullPointerException.class, () -> new MaintenanceWindowMongoRepositoryAdapter(client, null));
     }
 }

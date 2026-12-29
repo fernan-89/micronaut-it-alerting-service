@@ -17,6 +17,7 @@ import com.thinklab.domain.model.AlertRule.RuleStatus;
 import com.thinklab.domain.model.AlertRule.Severity;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertRuleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertRuleDocument.AlertRulePersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -133,7 +134,7 @@ class AlertRuleMongoAdapterTest {
         AlertRule rule = rule();
         when(rules.insertOne(any(AlertRuleDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
         finds(rule);
-        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(client, URI);
+        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(rule)).expectNext(rule).verifyComplete();
         StepVerifier.create(adapter.findById(rule.getId(), org)).assertNext(found -> assertEquals(rule.getId(), found.getId())).verifyComplete();
@@ -145,12 +146,12 @@ class AlertRuleMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("a duplicate name is a 409 of the domain, on create or on a rename; any other write error passes through; the URI may omit the database")
+    @DisplayName("a duplicate name is a 409 of the domain, on create or on a rename; any other write error passes through")
     void duplicates() {
         AlertRule rule = rule();
         when(rules.insertOne(any(AlertRuleDocument.class))).thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(1)));
         when(rules.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(2)));
-        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(client, "mongodb://localhost:27017");
+        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(rule)).expectError(DuplicateAlertRuleException.class).verify();
         StepVerifier.create(adapter.create(rule)).expectError(MongoWriteException.class).verify();
@@ -165,7 +166,7 @@ class AlertRuleMongoAdapterTest {
         when(rules.updateOne(any(Bson.class), any(Bson.class)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(0, 0L, null)));
-        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(client, URI);
+        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(rule, RuleStatus.ACTIVE, rule.getAuditTrail().get(1))).verifyComplete();
         StepVerifier.create(adapter.save(rule, RuleStatus.ACTIVE, rule.getAuditTrail().get(1))).expectError(InvalidAlertRuleStatusException.class).verify();
@@ -184,7 +185,7 @@ class AlertRuleMongoAdapterTest {
                 AlertRule.Options.of(null, null, null, null, AlertRule.AlertClass.CAPACITY, AlertRule.Component.STORAGE), "op");
         rule.pause("op");
         when(rules.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)));
-        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(client, URI);
+        AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(rule, RuleStatus.ACTIVE, rule.getAuditTrail().get(1))).verifyComplete();
 
@@ -205,7 +206,7 @@ class AlertRuleMongoAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(new AlertRuleMongoRepositoryAdapter(client, URI).activeTenants()).expectNext(org).verifyComplete();
+        StepVerifier.create(new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI)).activeTenants()).expectNext(org).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(rules).distinct(eq("organisationId"), filter.capture(), eq(UUID.class));

@@ -17,6 +17,7 @@ import com.thinklab.domain.model.Alert.AlertStatus;
 import com.thinklab.domain.repository.AlertRepository.Filter;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AlertPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -131,7 +132,7 @@ class AlertMongoAdapterTest {
     void classificationFilters() {
         Alert alert = alert();
         finds(alert);
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findAll(org, new Filter(null, null, com.thinklab.domain.model.AlertRule.AlertClass.CAPACITY, com.thinklab.domain.model.AlertRule.Component.STORAGE)))
                 .expectNextCount(1).verifyComplete();
@@ -148,7 +149,7 @@ class AlertMongoAdapterTest {
         Alert alert = alert();
         when(alerts.insertOne(any(AlertDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
         finds(alert);
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(alert)).expectNext(alert).verifyComplete();
         StepVerifier.create(adapter.findById(alert.getId(), org)).assertNext(found -> assertEquals(alert.getId(), found.getId())).verifyComplete();
@@ -166,11 +167,11 @@ class AlertMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("a second OPEN alert for the check is a domain conflict (the partial unique index); any other write error passes through; the URI may omit the database")
+    @DisplayName("a second OPEN alert for the check is a domain conflict (the partial unique index); any other write error passes through")
     void duplicates() {
         Alert alert = alert();
         when(alerts.insertOne(any(AlertDocument.class))).thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(1)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, "mongodb://localhost:27017");
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(alert)).expectError(DuplicateAlertException.class).verify();
         StepVerifier.create(adapter.create(alert)).expectError(MongoWriteException.class).verify();
@@ -183,7 +184,7 @@ class AlertMongoAdapterTest {
         when(alerts.updateOne(any(Bson.class), any(Bson.class)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(0, 0L, null)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(alert, AlertStatus.OPEN, alert.getAuditTrail().get(1))).verifyComplete();
         StepVerifier.create(adapter.save(alert, AlertStatus.OPEN, alert.getAuditTrail().get(1))).expectError(InvalidAlertStatusException.class).verify();
@@ -206,7 +207,7 @@ class AlertMongoAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(new AlertMongoRepositoryAdapter(client, URI).openTenants()).expectNext(org).verifyComplete();
+        StepVerifier.create(new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI)).openTenants()).expectNext(org).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(alerts).distinct(eq("organisationId"), filter.capture(), eq(UUID.class));
@@ -241,7 +242,7 @@ class AlertMongoAdapterTest {
         Alert alert = alert();
         finds(alert);
 
-        StepVerifier.create(new AlertMongoRepositoryAdapter(client, URI).findResolvedSince(org, Instant.parse("2026-10-07T11:00:00Z"))).expectNextCount(1).verifyComplete();
+        StepVerifier.create(new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI)).findResolvedSince(org, Instant.parse("2026-10-07T11:00:00Z"))).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(alerts).find(filter.capture());
@@ -256,7 +257,7 @@ class AlertMongoAdapterTest {
         when(alerts.updateOne(any(Bson.class), any(Bson.class)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(0, 0L, null)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.saveIncidentLink(alert, alert.getAuditTrail().get(1))).expectNext(true).verifyComplete();
         StepVerifier.create(adapter.saveIncidentLink(alert, alert.getAuditTrail().get(1))).expectNext(false).verifyComplete();
@@ -278,7 +279,7 @@ class AlertMongoAdapterTest {
         when(alerts.updateOne(any(Bson.class), any(Bson.class)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)))
                 .thenReturn(Mono.just(UpdateResult.acknowledged(0, 0L, null)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.claimNotice(id, org, "OPENED_0", now, Duration.ofSeconds(30), 3)).expectNext(true).verifyComplete();
         StepVerifier.create(adapter.claimNotice(id, org, "OPENED_0", now, Duration.ofSeconds(30), 3)).expectNext(false).verifyComplete();
@@ -299,7 +300,7 @@ class AlertMongoAdapterTest {
         UUID id = UUID.randomUUID();
         Instant now = Instant.parse("2026-10-07T12:00:00Z");
         when(alerts.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.recordNotice(id, org, "ESCALATED_1", now, null)).verifyComplete();
         StepVerifier.create(adapter.recordNotice(id, org, "ESCALATED_1", null, "The notification webhook could not be reached.")).verifyComplete();
@@ -315,7 +316,7 @@ class AlertMongoAdapterTest {
     void saveDuplicate() {
         Alert alert = alert();
         when(alerts.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(1)));
-        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(client, URI);
+        AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(alert, AlertStatus.RESOLVED, alert.getAuditTrail().get(1))).expectError(DuplicateAlertException.class).verify();
         StepVerifier.create(adapter.save(alert, AlertStatus.RESOLVED, alert.getAuditTrail().get(1))).expectError(MongoWriteException.class).verify();
