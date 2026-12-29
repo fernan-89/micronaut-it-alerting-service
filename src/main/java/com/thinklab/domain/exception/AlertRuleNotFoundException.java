@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /** Domain Exception: no alert rule with that id in the tenant. RFC 7807 mapping: HTTP 404 Not Found. */
 public class AlertRuleNotFoundException extends BusinessException {
 

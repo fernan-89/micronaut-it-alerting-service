@@ -115,6 +115,12 @@ Do not put personal data in a rule name: it is stored with the rule.
 030 one alert and one incident per outage, found by polling · 031 upstreams through public routes · 032 staff only · 033 guarded writes and
 unique backstops · 034 reopen a resolved alert when the check flaps · 035 maintenance windows · 036 webhook notices and escalation · 037 alert on broken promises · 038 alert on agreements about to end · 039 alert on licences over their limit · 040 alerts are classified from a fixed list · 041 alert on recovery plans that stop being ready · 042 alert on cloud resources that go missing · 043 alert on purchase orders that are late · 044 alerting reads the promises contract.
 
+## Shared code
+
+The RFC 7807 error answers (`GlobalExceptionHandler`), the Hash Token Registry client and the clock come from
+`micronaut-thinklab-service-kit` (its ADR-006). The HTTP status of a business error is the last three digits of its
+code, so a new exception needs no mapping here.
+
 ## License
 
 Licensed under the [PolyForm Strict License 1.0.0](LICENSE): you may read and use this software for noncommercial purposes only. Modifying it, creating derivative works, redistributing it and any commercial use are not permitted without a separate written license. This software is not open source.
