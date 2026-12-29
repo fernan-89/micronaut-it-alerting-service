@@ -1,5 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.DuplicateAlertException;
 import com.thinklab.domain.exception.DuplicateAlertRuleException;
@@ -52,7 +53,7 @@ class AlertingPersistenceIT implements TestPropertyProvider {
 
     @Override
     public Map<String, String> getProperties() {
-        return Map.of("mongodb.uri", MongoContainer.uri(DATABASE), "thinklab.alerting.scheduler-enabled", "false");
+        return Map.of("mongodb.uri", Containers.mongoUri(DATABASE), "thinklab.alerting.scheduler-enabled", "false");
     }
 
     @Inject AlertRuleRepository rules;
