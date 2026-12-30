@@ -2,6 +2,7 @@ package com.thinklab.infrastructure.adapter.out.integration.health;
 
 import com.thinklab.domain.exception.UpstreamUnavailableException;
 import com.thinklab.infrastructure.adapter.out.integration.health.HealthMonitoringAdapter.CheckApiResponse;
+import com.thinklab.kit.domain.DependencyUnavailableException;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
@@ -15,6 +16,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -52,16 +54,24 @@ class HealthMonitoringAdapterTest {
     }
 
     @Test
-    @DisplayName("a refusal names the status and never repeats the answer; an unreachable monitor says so")
+    @DisplayName("a monitor that is down is a dependency to try again (503); a refusal names the status; neither repeats the answer, not even in the cause that goes to the log")
     void failures() {
         HttpResponse<Object> unavailable = HttpResponse.status(HttpStatus.SERVICE_UNAVAILABLE).body("secret detail of the answer");
+        HttpResponse<Object> forbidden = HttpResponse.status(HttpStatus.FORBIDDEN).body("secret detail of the answer");
         when(client.list(tenant.toString(), "system:alerting"))
                 .thenReturn(Mono.error(new HttpClientResponseException("boom secret detail", unavailable)))
+                .thenReturn(Mono.error(new HttpClientResponseException("boom secret detail", forbidden)))
                 .thenReturn(Mono.error(new IllegalStateException("connect refused secret detail")));
 
         StepVerifier.create(adapter.list(tenant)).expectErrorSatisfies(error -> {
+            assertTrue(error instanceof DependencyUnavailableException);
+            assertEquals("The health monitor is not answering right now. Try again in a moment.", error.getMessage());
+            assertEquals("The health monitor could not be read (HTTP 503).", error.getCause().getMessage());
+            assertNull(error.getCause().getCause());
+        }).verify();
+        StepVerifier.create(adapter.list(tenant)).expectErrorSatisfies(error -> {
             assertTrue(error instanceof UpstreamUnavailableException);
-            assertEquals("The health monitor could not be read (HTTP 503).", error.getMessage());
+            assertEquals("The health monitor could not be read (HTTP 403).", error.getMessage());
         }).verify();
         StepVerifier.create(adapter.list(tenant))
                 .expectErrorSatisfies(error -> assertEquals("The health monitor could not be read.", error.getMessage())).verify();

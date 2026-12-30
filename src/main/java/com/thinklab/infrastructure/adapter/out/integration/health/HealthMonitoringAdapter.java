@@ -2,6 +2,8 @@ package com.thinklab.infrastructure.adapter.out.integration.health;
 
 import com.thinklab.domain.exception.UpstreamUnavailableException;
 import com.thinklab.domain.port.HealthChecksPort;
+import com.thinklab.kit.client.DependencyFailures;
+import com.thinklab.kit.domain.DependencyUnavailableException;
 import io.micronaut.core.annotation.Introspected;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.Header;
@@ -41,7 +43,9 @@ public class HealthMonitoringAdapter implements HealthChecksPort {
                 .onErrorMap(error -> {
                     String what = error instanceof HttpClientResponseException http ? " (HTTP " + http.getStatus().getCode() + ")" : "";
                     log.warn("[INTEGRATION] The health monitor could not be read{}: {}", what, error.getClass().getSimpleName());
-                    return new UpstreamUnavailableException("The health monitor could not be read" + what + ".");
+                    var failure = new UpstreamUnavailableException("The health monitor could not be read" + what + ".");
+                    // The cause is this service's own words: the log prints it, and the monitor's answer must not reach the log.
+                    return DependencyFailures.isUnavailable(error) ? new DependencyUnavailableException("The health monitor", failure) : failure;
                 });
     }
 
