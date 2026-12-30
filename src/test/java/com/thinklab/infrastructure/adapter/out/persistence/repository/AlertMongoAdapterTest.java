@@ -18,6 +18,8 @@ import com.thinklab.domain.repository.AlertRepository.Filter;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AlertPersistenceMapper;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -42,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -81,7 +84,7 @@ class AlertMongoAdapterTest {
     }
 
     private void finds(Alert found) {
-        FindPublisher<AlertDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<AlertDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(alerts.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(publisher);
         when(publisher.sort(any(Bson.class))).thenReturn(publisher);
@@ -134,7 +137,7 @@ class AlertMongoAdapterTest {
         finds(alert);
         AlertMongoRepositoryAdapter adapter = new AlertMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
-        StepVerifier.create(adapter.findAll(org, new Filter(null, null, com.thinklab.domain.model.AlertRule.AlertClass.CAPACITY, com.thinklab.domain.model.AlertRule.Component.STORAGE)))
+        StepVerifier.create(adapter.findAll(org, new Filter(null, null, com.thinklab.domain.model.AlertRule.AlertClass.CAPACITY, com.thinklab.domain.model.AlertRule.Component.STORAGE), PageRequest.first()).flatMapIterable(Page::items))
                 .expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
@@ -153,8 +156,8 @@ class AlertMongoAdapterTest {
 
         StepVerifier.create(adapter.create(alert)).expectNext(alert).verifyComplete();
         StepVerifier.create(adapter.findById(alert.getId(), org)).assertNext(found -> assertEquals(alert.getId(), found.getId())).verifyComplete();
-        StepVerifier.create(adapter.findAll(org, new Filter(AlertStatus.OPEN, alert.getCheckId()))).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAll(org, new Filter(null, null))).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(org, new Filter(AlertStatus.OPEN, alert.getCheckId()), PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(org, new Filter(null, null), PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
         StepVerifier.create(adapter.findOpen(org)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);

@@ -31,6 +31,7 @@ public class AlertIndexes implements DeclaredIndexes {
                         new IndexOptions().name("organisationId_1_status_1_openedAt_-1")),
                 new IndexModel(Indexes.ascending("status"), new IndexOptions().name("status_1")),
                 new IndexModel(Indexes.compoundIndex(Indexes.ascending("organisationId", "status"), Indexes.descending("resolvedAt")),
-                        new IndexOptions().name("organisationId_1_status_1_resolvedAt_-1")));
+                        new IndexOptions().name("organisationId_1_status_1_resolvedAt_-1")),
+                AlertMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }

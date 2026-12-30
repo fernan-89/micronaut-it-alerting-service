@@ -13,8 +13,12 @@ import com.thinklab.domain.repository.AlertRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AlertPersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AuditEntryDocument;
+import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
@@ -38,6 +42,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
 
     private static final Logger log = LoggerFactory.getLogger(AlertMongoRepositoryAdapter.class);
     static final String COLLECTION_NAME = "alerts";
+    static final ListOrder<AlertDocument> NEWEST_FIRST = ListOrder.descending("openedAt", AlertDocument::getOpenedAt, AlertDocument::getId);
     private static final String FIELD_ID = "_id";
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
@@ -68,7 +73,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
     }
 
     @Override
-    public Flux<Alert> findAll(UUID organisationId, Filter filter) {
+    public Mono<Page<Alert>> findAll(UUID organisationId, Filter filter, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq(FIELD_ORGANISATION, organisationId));
         if (filter.status() != null) {
@@ -83,7 +88,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
         if (filter.component() != null) {
             filters.add(Filters.eq("component", filter.component().name()));
         }
-        return Flux.from(getCollection().find(Filters.and(filters)).sort(Sorts.descending("openedAt"))).map(AlertPersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), Filters.and(filters), NEWEST_FIRST, part, "auditTrail").map(page -> page.map(AlertPersistenceMapper::toDomain));
     }
 
     @Override

@@ -26,6 +26,10 @@ import com.thinklab.application.usecase.UpdateAlertRuleUseCase;
 import com.thinklab.domain.model.Alert.AlertStatus;
 import com.thinklab.domain.model.AlertRule.Severity;
 import com.thinklab.domain.repository.AlertRepository;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -124,11 +128,11 @@ class AlertingControllerTest {
         UUID check = UUID.randomUUID();
         var filter = new AlertRepository.Filter(AlertStatus.OPEN, check);
         when(retrieveAlert.execute(id, tenant, "AGENT")).thenReturn(Mono.just(alert()));
-        when(retrieveAlerts.execute(tenant, filter, "AGENT")).thenReturn(Flux.just(alert()));
+        when(retrieveAlerts.execute(tenant, filter, "AGENT", PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(alert()), null)));
         when(alertAuditLog.execute(id, tenant, "AGENT")).thenReturn(Mono.just(trail()));
 
         StepVerifier.create(controller.retrieve(id, tenantHeader, "AGENT")).assertNext(r -> assertEquals(HttpStatus.OK, r.getStatus())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(tenantHeader, "AGENT", AlertStatus.OPEN, check, null, null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), tenantHeader, "AGENT", AlertStatus.OPEN, check, null, null, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
         StepVerifier.create(controller.alertAuditLog(id, tenantHeader, "AGENT")).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
     }
 

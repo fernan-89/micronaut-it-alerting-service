@@ -33,7 +33,7 @@ class DeclaredIndexesTest {
         AlertIndexes declared = new AlertIndexes();
 
         assertEquals(AlertMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_checkId_1_open", "organisationId_1_status_1_openedAt_-1", "status_1", "organisationId_1_status_1_resolvedAt_-1"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_checkId_1_open", "organisationId_1_status_1_openedAt_-1", "status_1", "organisationId_1_status_1_resolvedAt_-1", "organisationId_1_openedAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of("organisationId_1_checkId_1_open"), names(declared, index -> index.getOptions().isUnique()));
         assertEquals(List.of("organisationId_1_checkId_1_open"), names(declared, index -> index.getOptions().getPartialFilterExpression() != null));
     }
