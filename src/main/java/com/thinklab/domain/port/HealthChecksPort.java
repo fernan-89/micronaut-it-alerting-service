@@ -6,8 +6,8 @@ import reactor.core.publisher.Flux;
 import java.util.UUID;
 
 /**
- * Outbound Port to the health monitor (ADR-031): what the checks of a tenant look like now. A failure to reach it is
- * {@link com.thinklab.domain.exception.UpstreamUnavailableException}.
+ * Outbound Port to the health monitor (ADR-031): what the checks of a tenant look like now. A monitor that does not answer is
+ * the kit's {@code DependencyUnavailableException} (503); one that refuses is {@link com.thinklab.domain.exception.UpstreamUnavailableException} (502).
  */
 public interface HealthChecksPort {
 

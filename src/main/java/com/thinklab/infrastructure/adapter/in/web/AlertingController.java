@@ -225,7 +225,7 @@ public class AlertingController {
         return Mono.defer(() -> alertAuditLog.execute(id, UUID.fromString(tenantId), role));
     }
 
-    /** Behavior Qualifier: {@code evaluation/execute}. Looks at the tenant right now, as the scheduler does; 502 when the monitor cannot be read. */
+    /** Behavior Qualifier: {@code evaluation/execute}. Looks at the tenant right now, as the scheduler does; 503 when the monitor does not answer, 502 when it refuses. */
     @Put("/evaluation/execute")
     public Mono<HttpResponse<EvaluationResponse>> evaluate(@Header(TENANT_HEADER) @NotBlank String tenantId, @Header(EXECUTOR_HEADER) @NotBlank String executor,
                                                            @Header(ROLE_HEADER) @Nullable String role) {

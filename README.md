@@ -74,7 +74,7 @@ comes from the verified token.
 | retrieve | `GET /it-alerting/v1/{id}/retrieve` |
 | retrieve (collection) | `GET /it-alerting/v1/retrieve?status=&checkId=`: comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
 | audit-log/retrieve | `GET /it-alerting/v1/{id}/audit-log/retrieve` |
-| evaluation/execute | `PUT /it-alerting/v1/evaluation/execute` (looks at the tenant right now, as the scheduler does: `{"opened":1,"resolved":0,"incidentsOpened":1,"reopened":0,"notified":1}`; 502 when the monitor cannot be read) |
+| evaluation/execute | `PUT /it-alerting/v1/evaluation/execute` (looks at the tenant right now, as the scheduler does: `{"opened":1,"resolved":0,"incidentsOpened":1,"reopened":0,"notified":1}`; 503 when the monitor does not answer, 502 when it refuses) |
 
 ```text
 rule:   ACTIVE <-> PAUSED
@@ -96,7 +96,8 @@ curl -X PUT "http://localhost:8104/it-alerting/v1/evaluation/execute" -H "X-Tena
 | `ERR-ALR-00403` | 403 | A REQUESTER used alerting (ADR-032) |
 | `ERR-ALR-00404` | 404 | Rule, alert or maintenance window not found (another tenant's answers the same) |
 | `ERR-ALR-00409` | 409 | Duplicate rule name, illegal transition (pause a paused rule), or it changed while the write was applied (retry) |
-| `ERR-ALR-00502` | 502 | The health monitor or the incident service could not be reached or refused (ADR-031) |
+| `ERR-ALR-00502` | 502 | The health monitor refused to be read (ADR-031) |
+| `ERR-DEPENDENCY-00503` | 503 | The health monitor, the Hash Token Registry or the database is not answering; try again (`Retry-After`) |
 | `ERR-VALIDATION-00400` | 400 | Payload/header/identifier validation failure |
 | `ERR-INTERNAL-00500` | 500 | Unexpected technical failure |
 
