@@ -72,7 +72,7 @@ comes from the verified token.
 | window/control/cancel | `PUT /it-alerting/v1/window/{id}/control/cancel` (ACTIVE -> CANCELLED: the silence stops at once) |
 | window/audit-log/retrieve | `GET /it-alerting/v1/window/{id}/audit-log/retrieve` |
 | retrieve | `GET /it-alerting/v1/{id}/retrieve` |
-| retrieve (collection) | `GET /it-alerting/v1/retrieve?status=&checkId=` (newest first) |
+| retrieve (collection) | `GET /it-alerting/v1/retrieve?status=&checkId=`: comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
 | audit-log/retrieve | `GET /it-alerting/v1/{id}/audit-log/retrieve` |
 | evaluation/execute | `PUT /it-alerting/v1/evaluation/execute` (looks at the tenant right now, as the scheduler does: `{"opened":1,"resolved":0,"incidentsOpened":1,"reopened":0,"notified":1}`; 502 when the monitor cannot be read) |
 

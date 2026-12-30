@@ -27,7 +27,10 @@ import com.thinklab.domain.model.Alert.AlertStatus;
 import com.thinklab.domain.model.AlertRule.AlertClass;
 import com.thinklab.domain.model.AlertRule.Component;
 import com.thinklab.domain.repository.AlertRepository;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
@@ -204,12 +207,16 @@ public class AlertingController {
         return Mono.defer(() -> retrieveAlert.execute(id, UUID.fromString(tenantId), role)).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code retrieve} (collection), newest first, by status, by the check it is about, and by class and component. */
+    /**
+     * Behavior Qualifier: {@code retrieve} (collection), newest first, by status, by the check it is about, and by class and component. It comes
+     * {@code limit} at a time (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/retrieve")
-    public Mono<List<AlertResponse>> retrieveAll(@Header(TENANT_HEADER) @NotBlank String tenantId, @Header(ROLE_HEADER) @Nullable String role,
-                                                 @QueryValue @Nullable AlertStatus status, @QueryValue @Nullable UUID checkId, @QueryValue @Nullable AlertClass alertClass,
-                                                 @QueryValue @Nullable Component component) {
-        return Mono.defer(() -> retrieveAlerts.execute(UUID.fromString(tenantId), new AlertRepository.Filter(status, checkId, alertClass, component), role).collectList());
+    public Mono<HttpResponse<List<AlertResponse>>> retrieveAll(HttpRequest<?> request, @Header(TENANT_HEADER) @NotBlank String tenantId, @Header(ROLE_HEADER) @Nullable String role,
+                                                               @QueryValue @Nullable AlertStatus status, @QueryValue @Nullable UUID checkId, @QueryValue @Nullable AlertClass alertClass,
+                                                               @QueryValue @Nullable Component component,
+                                                               @QueryValue @Nullable Integer limit, @QueryValue @Nullable String cursor) {
+        return Mono.defer(() -> retrieveAlerts.execute(UUID.fromString(tenantId), new AlertRepository.Filter(status, checkId, alertClass, component), role, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code audit-log/retrieve}. When it opened, when its incident did, when it resolved. */

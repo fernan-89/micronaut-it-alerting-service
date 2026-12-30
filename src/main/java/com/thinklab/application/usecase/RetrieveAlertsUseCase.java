@@ -3,10 +3,11 @@ package com.thinklab.application.usecase;
 import com.thinklab.application.dto.response.AlertResponse;
 import com.thinklab.application.mapper.AlertMapper;
 import com.thinklab.domain.repository.AlertRepository;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -23,11 +24,11 @@ public class RetrieveAlertsUseCase {
         this.repository = repository;
     }
 
-    public Flux<AlertResponse> execute(UUID organisationId, AlertRepository.Filter filter, String role) {
+    public Mono<Page<AlertResponse>> execute(UUID organisationId, AlertRepository.Filter filter, String role, PageRequest part) {
         log.info("[USE CASE] Retrieving the Alerts of organisation: {}", organisationId);
 
         return Mono.fromRunnable(() -> AlertAccess.requireStaff(role, "list alerts"))
-                .thenMany(Flux.defer(() -> repository.findAll(organisationId, filter)))
-                .map(AlertMapper::toResponse);
+                .then(Mono.defer(() -> repository.findAll(organisationId, filter, part)))
+                .map(page -> page.map(AlertMapper::toResponse));
     }
 }

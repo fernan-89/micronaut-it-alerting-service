@@ -14,6 +14,8 @@ import com.thinklab.domain.model.AlertRule.Severity;
 import com.thinklab.domain.repository.AlertRepository;
 import com.thinklab.domain.repository.AlertRuleRepository;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -133,15 +135,15 @@ class AlertingUseCasesTest {
         alert.resolve("system:alerting");
         AlertRepository.Filter filter = new AlertRepository.Filter(AlertStatus.RESOLVED, null);
         when(alerts.findById(alert.getId(), org)).thenReturn(Mono.just(alert));
-        when(alerts.findAll(org, filter)).thenReturn(Flux.just(alert));
+        when(alerts.findAll(org, filter, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(alert), null)));
 
         StepVerifier.create(new RetrieveAlertUseCase(alerts).execute(alert.getId(), org, "AGENT")).assertNext(r -> assertEquals("RESOLVED", r.status())).verifyComplete();
-        StepVerifier.create(new RetrieveAlertsUseCase(alerts).execute(org, filter, "AGENT")).expectNextCount(1).verifyComplete();
+        StepVerifier.create(new RetrieveAlertsUseCase(alerts).execute(org, filter, "AGENT", PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
         StepVerifier.create(new RetrieveAlertAuditLogUseCase(alerts).execute(alert.getId(), org, "AGENT"))
                 .assertNext(entries -> assertEquals(List.of("OPENED", "RESOLVED"), entries.stream().map(e -> e.action()).toList())).verifyComplete();
 
         StepVerifier.create(new RetrieveAlertUseCase(alerts).execute(alert.getId(), org, "REQUESTER")).expectError(AlertAccessDeniedException.class).verify();
-        StepVerifier.create(new RetrieveAlertsUseCase(alerts).execute(org, filter, "REQUESTER")).expectError(AlertAccessDeniedException.class).verify();
+        StepVerifier.create(new RetrieveAlertsUseCase(alerts).execute(org, filter, "REQUESTER", PageRequest.first()).flatMapIterable(Page::items)).expectError(AlertAccessDeniedException.class).verify();
         StepVerifier.create(new RetrieveAlertAuditLogUseCase(alerts).execute(alert.getId(), org, "REQUESTER")).expectError(AlertAccessDeniedException.class).verify();
         UUID missing = UUID.randomUUID();
         when(alerts.findById(missing, org)).thenReturn(Mono.empty());

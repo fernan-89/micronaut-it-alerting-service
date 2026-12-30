@@ -1,5 +1,8 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import java.util.stream.Stream;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.DuplicateAlertException;
@@ -159,11 +162,11 @@ class AlertingPersistenceIT implements TestPropertyProvider {
         assertEquals(AlertStatus.RESOLVED, found.getStatus());
         assertEquals(2, found.getAuditTrail().size());
         assertNull(alerts.findById(older.getId(), UUID.randomUUID()).block());
-        assertEquals(List.of(newer.getId(), older.getId()), alerts.findAll(organisation, new Filter(null, check)).map(Alert::getId).collectList().block());
-        assertEquals(List.of(older.getId()), alerts.findAll(organisation, new Filter(AlertStatus.RESOLVED, null)).map(Alert::getId).collectList().block());
-        assertEquals(2, alerts.findAll(organisation, new Filter(AlertStatus.OPEN, null)).collectList().block().size());
+        assertEquals(List.of(newer.getId(), older.getId()), alerts.findAll(organisation, new Filter(null, check), PageRequest.first()).flatMapIterable(Page::items).map(Alert::getId).collectList().block());
+        assertEquals(List.of(older.getId()), alerts.findAll(organisation, new Filter(AlertStatus.RESOLVED, null), PageRequest.first()).flatMapIterable(Page::items).map(Alert::getId).collectList().block());
+        assertEquals(2, alerts.findAll(organisation, new Filter(AlertStatus.OPEN, null), PageRequest.first()).flatMapIterable(Page::items).collectList().block().size());
         assertEquals(2, alerts.findOpen(organisation).collectList().block().size());
-        assertTrue(alerts.findAll(UUID.randomUUID(), new Filter(null, null)).collectList().block().isEmpty());
+        assertTrue(alerts.findAll(UUID.randomUUID(), new Filter(null, null), PageRequest.first()).flatMapIterable(Page::items).collectList().block().isEmpty());
     }
 
     @Test
@@ -181,7 +184,7 @@ class AlertingPersistenceIT implements TestPropertyProvider {
         Alert next = alerts.create(newAlert(organisation, check)).block();
 
         assertEquals(AlertStatus.OPEN, alerts.findById(next.getId(), organisation).block().getStatus());
-        assertEquals(2, alerts.findAll(organisation, new Filter(null, check)).collectList().block().size());
+        assertEquals(2, alerts.findAll(organisation, new Filter(null, check), PageRequest.first()).flatMapIterable(Page::items).collectList().block().size());
     }
 
     @Test
@@ -348,5 +351,21 @@ class AlertingPersistenceIT implements TestPropertyProvider {
 
     private List<String> indexNames(String collection) {
         return Flux.from(mongoClient.getDatabase(DATABASE).getCollection(collection).listIndexes()).map(index -> ((Document) index).getString("name")).collectList().block();
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void alertsInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> alerts.create(newAlert(organisation, UUID.randomUUID()))).map(Alert::getId).collectList().block();
+
+        Page<Alert> first = alerts.findAll(organisation, new Filter(null, null), PageRequest.of(2, null)).block();
+        alerts.create(newAlert(organisation, UUID.randomUUID())).block();
+        Page<Alert> second = alerts.findAll(organisation, new Filter(null, null), PageRequest.of(2, first.next())).block();
+        Page<Alert> last = alerts.findAll(organisation, new Filter(null, null), PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(Alert::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
     }
 }

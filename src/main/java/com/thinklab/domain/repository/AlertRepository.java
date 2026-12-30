@@ -5,6 +5,8 @@ import com.thinklab.domain.model.Alert.AlertAuditEntry;
 import com.thinklab.domain.model.Alert.AlertStatus;
 import com.thinklab.domain.model.AlertRule.AlertClass;
 import com.thinklab.domain.model.AlertRule.Component;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -23,7 +25,8 @@ public interface AlertRepository {
 
     Mono<Alert> findById(UUID id, UUID organisationId);
 
-    Flux<Alert> findAll(UUID organisationId, Filter filter);
+    /** One part of the list, newest first, without the audit trail of each. */
+    Mono<Page<Alert>> findAll(UUID organisationId, Filter filter, PageRequest part);
 
     Flux<Alert> findOpen(UUID organisationId);
 
