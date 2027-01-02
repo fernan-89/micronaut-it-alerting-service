@@ -10,6 +10,7 @@ import com.thinklab.domain.model.AlertRule.Severity;
 import com.thinklab.domain.model.MaintenanceWindow;
 import com.thinklab.domain.port.IncidentsPort;
 import com.thinklab.domain.port.NoticePort;
+import com.thinklab.domain.port.OnCallPort;
 import com.thinklab.domain.repository.AlertRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,6 +55,7 @@ class NoticeDispatcherTest {
     @Mock private AlertRepository alerts;
     @Mock private IncidentsPort incidents;
     @Mock private NoticePort notices;
+    @Mock private OnCallPort onCall;
 
     private final UUID org = UUID.randomUUID();
     private final UUID checkId = UUID.randomUUID();
@@ -61,7 +63,7 @@ class NoticeDispatcherTest {
 
     @BeforeEach
     void setUp() {
-        dispatcher = new NoticeDispatcher(alerts, incidents, notices, Clock.fixed(NOW, ZoneOffset.UTC));
+        dispatcher = new NoticeDispatcher(alerts, incidents, notices, onCall, Clock.fixed(NOW, ZoneOffset.UTC));
         lenient().when(alerts.claimNotice(any(), eq(org), any(), any(), any(), eq(NoticeDispatcher.MAX_ATTEMPTS))).thenReturn(Mono.just(true));
         lenient().when(alerts.recordNotice(any(), eq(org), any(), any(), any())).thenReturn(Mono.empty());
         lenient().when(notices.send(any(), any())).thenReturn(Mono.empty());
@@ -280,5 +282,61 @@ class NoticeDispatcherTest {
         delivers(1, List.of(alert), List.of(), byId(rule), List.of());
 
         verify(alerts).claimNotice(eq(alert.getId()), eq(org), eq("ESCALATED_1"), any(), any(), anyInt());
+    }
+
+    // ------------------------------------------------------------------ On call
+
+    private final UUID schedule = UUID.randomUUID();
+
+    private AlertRule calling() {
+        return rule(new Options(null, null, null, 30, null, null, schedule));
+    }
+
+    private void claimed(boolean won) {
+        when(alerts.claimNotice(any(), eq(org), any(), any(), any(), eq(NoticeDispatcher.ON_CALL_ATTEMPTS))).thenReturn(Mono.just(won));
+    }
+
+    @Test
+    @DisplayName("the incident of an alert goes to the on-call schedule of the rule as soon as it exists, under the key of its cycle")
+    void onCall() {
+        AlertRule rule = calling();
+        Alert alert = open(rule, NOW.minusSeconds(5), UUID.randomUUID(), 1, NOW.minusSeconds(5), Map.of("ON_CALL_0", new Notice(1, NOW, NOW, null)));
+        claimed(true);
+        when(onCall.call(org, schedule, alert.getIncidentId())).thenReturn(Mono.just(true));
+
+        delivers(1, List.of(alert), List.of(), byId(rule), List.of());
+
+        verify(alerts).claimNotice(alert.getId(), org, "ON_CALL_1", NOW, NoticeDispatcher.RETRY_GAP, NoticeDispatcher.ON_CALL_ATTEMPTS);
+        verify(alerts).recordNotice(alert.getId(), org, "ON_CALL_1", NOW, null);
+    }
+
+    @Test
+    @DisplayName("when somebody already took the incident nobody is called, and it is not asked again; a service that is down is asked again later")
+    void nobodyToCall() {
+        AlertRule rule = calling();
+        Alert alert = openWithIncident(rule, NOW.minusSeconds(5));
+        claimed(true);
+        when(onCall.call(org, schedule, alert.getIncidentId())).thenReturn(Mono.just(false)).thenReturn(Mono.error(new UpstreamUnavailableException("down")));
+
+        delivers(0, List.of(alert), List.of(), byId(rule), List.of());
+        verify(alerts).recordNotice(alert.getId(), org, "ON_CALL_0", NOW, NoticeDispatcher.NOBODY_CALLED);
+
+        delivers(0, List.of(alert), List.of(), byId(rule), List.of());
+        verify(alerts).recordNotice(alert.getId(), org, "ON_CALL_0", null, "down");
+    }
+
+    @Test
+    @DisplayName("nobody is called without an incident, twice, after twenty tries, or when another instance holds the claim")
+    void onCallNotOwed() {
+        AlertRule rule = calling();
+        Alert withoutIncident = open(rule, NOW.minusSeconds(5), null, 0, null, Map.of());
+        Alert done = open(rule, NOW.minusSeconds(5), UUID.randomUUID(), 0, null, Map.of("ON_CALL_0", new Notice(1, NOW, NOW, null)));
+        Alert exhausted = open(rule, NOW.minusSeconds(5), UUID.randomUUID(), 0, null, Map.of("ON_CALL_0", new Notice(20, NOW, null, "x")));
+        Alert contested = openWithIncident(rule, NOW.minusSeconds(5));
+        claimed(false);
+
+        delivers(0, List.of(withoutIncident, done, exhausted, contested), List.of(), byId(rule), List.of());
+
+        verifyNoInteractions(onCall);
     }
 }

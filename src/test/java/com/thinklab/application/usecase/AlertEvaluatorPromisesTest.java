@@ -92,7 +92,7 @@ class AlertEvaluatorPromisesTest {
     @DisplayName("the incident says the class of the alert, and its component when the rule names one (ADR-040)")
     void incidentNamesTheClassification() {
         AlertRule rule = AlertRule.createNew(UUID.randomUUID(), org, "Promises", Source.BACKUP, null, Severity.HIGH, Severity.MEDIUM, requester,
-                AlertRule.Options.of(null, null, null, null, AlertRule.AlertClass.AVAILABILITY, AlertRule.Component.DATABASE), "op");
+                AlertRule.Options.of(null, null, null, null, AlertRule.AlertClass.AVAILABILITY, AlertRule.Component.DATABASE, null), "op");
         when(rules.findAll(org)).thenReturn(Flux.just(rule));
         when(promises.list(org, Source.BACKUP)).thenReturn(Flux.just(policy(Source.BACKUP, UUID.randomUUID(), "DOWN", "ACTIVE", "BACKUP_RPO_BREACHED")));
 

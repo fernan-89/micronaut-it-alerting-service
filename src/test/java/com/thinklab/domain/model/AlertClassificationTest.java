@@ -49,11 +49,11 @@ class AlertClassificationTest {
     @Test
     @DisplayName("a rule that names a class and a component keeps them, whatever its source says")
     void namedClassAndComponent() {
-        AlertRule rule = rule(Source.HEALTH_CHECK, Options.of(null, null, null, null, AlertClass.CAPACITY, Component.STORAGE));
+        AlertRule rule = rule(Source.HEALTH_CHECK, Options.of(null, null, null, null, AlertClass.CAPACITY, Component.STORAGE, null));
         assertEquals(AlertClass.CAPACITY, rule.effectiveClass());
         assertEquals(Component.STORAGE, rule.getOptions().component());
         assertEquals(30, rule.getOptions().reopenWithinMinutes());
-        assertEquals(Options.of(null, null, null, 5), new Options(null, null, null, 5, null, null));
+        assertEquals(Options.of(null, null, null, 5), new Options(null, null, null, 5, null, null, null));
     }
 
     @Test
@@ -73,7 +73,7 @@ class AlertClassificationTest {
         var ruleResponse = AlertMapper.toResponse(rule(Source.PATCH, Options.NONE));
         assertEquals("PROTECTION", ruleResponse.alertClass());
         assertNull(ruleResponse.component());
-        var named = AlertMapper.toResponse(rule(Source.PATCH, Options.of(null, null, null, null, AlertClass.AVAILABILITY, Component.NETWORK)));
+        var named = AlertMapper.toResponse(rule(Source.PATCH, Options.of(null, null, null, null, AlertClass.AVAILABILITY, Component.NETWORK, null)));
         assertEquals("AVAILABILITY", named.alertClass());
         assertEquals("NETWORK", named.component());
 
@@ -88,7 +88,7 @@ class AlertClassificationTest {
     @Test
     @DisplayName("class and component survive the database, and a document written before classification reads back with none")
     void persistence() {
-        AlertRule rule = rule(Source.LICENSE, Options.of(null, null, null, 10, AlertClass.CONTRACT, Component.APPLICATION));
+        AlertRule rule = rule(Source.LICENSE, Options.of(null, null, null, 10, AlertClass.CONTRACT, Component.APPLICATION, null));
         AlertRule readBack = AlertRulePersistenceMapper.toDomain(AlertRulePersistenceMapper.toDocument(rule));
         assertEquals(AlertClass.CONTRACT, readBack.getOptions().alertClass());
         assertEquals(Component.APPLICATION, readBack.getOptions().component());

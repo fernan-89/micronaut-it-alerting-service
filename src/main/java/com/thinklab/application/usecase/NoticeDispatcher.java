@@ -7,6 +7,7 @@ import com.thinklab.domain.model.AlertRule;
 import com.thinklab.domain.model.MaintenanceWindow;
 import com.thinklab.domain.port.IncidentsPort;
 import com.thinklab.domain.port.NoticePort;
+import com.thinklab.domain.port.OnCallPort;
 import com.thinklab.domain.repository.AlertRepository;
 import jakarta.inject.Singleton;
 import org.slf4j.Logger;
@@ -31,6 +32,7 @@ import java.util.UUID;
  *   <li>{@code RESOLVED} for an alert resolved in the last hour;</li>
  *   <li>{@code ESCALATED} when the incident is still NEW (nobody acknowledged it) {@code escalateAfterMinutes} after the outage began, to the
  *       escalation target, once per cycle of the outage.</li>
+ *   <li>{@code ON_CALL} hands the incident to the schedule that the rule names, once per cycle: who is called, and how, is of it-on-call (ADR-045).</li>
  * </ul>
  * A notice is sent by the one caller that wins an atomic claim (never twice at once, with any number of instances), is tried at most
  * {@value #MAX_ATTEMPTS} times, at least {@code RETRY_GAP} apart, and its failure is kept on the alert as a fixed reason: it never fails the evaluation.
@@ -43,6 +45,9 @@ public class NoticeDispatcher {
     static final Duration RESOLVED_NOTICE_WINDOW = Duration.ofHours(1);
     static final Duration INCIDENT_GRACE = Duration.ofMinutes(1);
     static final String NOT_NEEDED = "not needed: the incident was acknowledged";
+    static final String NOBODY_CALLED = "not needed: somebody took the incident, or the schedule is inactive";
+    /** Ten minutes of trying: nobody else would call these people. */
+    static final int ON_CALL_ATTEMPTS = 20;
     private static final Set<String> STILL_UNACKNOWLEDGED = Set.of("NEW");
 
     private static final Logger log = LoggerFactory.getLogger(NoticeDispatcher.class);
@@ -50,12 +55,14 @@ public class NoticeDispatcher {
     private final AlertRepository alerts;
     private final IncidentsPort incidents;
     private final NoticePort notices;
+    private final OnCallPort onCall;
     private final Clock clock;
 
-    public NoticeDispatcher(AlertRepository alerts, IncidentsPort incidents, NoticePort notices, Clock clock) {
+    public NoticeDispatcher(AlertRepository alerts, IncidentsPort incidents, NoticePort notices, OnCallPort onCall, Clock clock) {
         this.alerts = alerts;
         this.incidents = incidents;
         this.notices = notices;
+        this.onCall = onCall;
         this.clock = clock;
     }
 
@@ -74,6 +81,9 @@ public class NoticeDispatcher {
             }
             if (isDueForEscalation(alert, rule, now)) {
                 owed.add(escalate(alert, rule, now));
+            }
+            if (rule.getOptions().onCallScheduleId() != null && alert.getIncidentId() != null) {
+                owed.add(callSomebody(alert, rule.getOptions().onCallScheduleId(), now));
             }
         }
         for (Alert alert : resolved) {
@@ -131,6 +141,22 @@ public class NoticeDispatcher {
                                 : alerts.recordNotice(alert.getId(), alert.getOrganisationId(), key, now, NOT_NEEDED).thenReturn(false))
                         .onErrorResume(UpstreamUnavailableException.class, failure -> {
                             log.warn("[ALERTING] The incident of alert {} could not be read to decide an escalation: {}", alert.getId(), failure.getMessage());
+                            return alerts.recordNotice(alert.getId(), alert.getOrganisationId(), key, null, failure.getMessage()).thenReturn(false);
+                        }) : Mono.just(false));
+    }
+
+    /** it-on-call answers with the open call of the incident when it is asked twice, so a call is never doubled. */
+    private Mono<Boolean> callSomebody(Alert alert, UUID scheduleId, Instant now) {
+        Notice state = alert.notice("ON_CALL");
+        if (state.sentAt() != null || state.attempts() >= ON_CALL_ATTEMPTS) {
+            return Mono.just(false);
+        }
+        String key = alert.noticeKey("ON_CALL");
+        return alerts.claimNotice(alert.getId(), alert.getOrganisationId(), key, now, RETRY_GAP, ON_CALL_ATTEMPTS)
+                .flatMap(claimed -> claimed ? onCall.call(alert.getOrganisationId(), scheduleId, alert.getIncidentId())
+                        .flatMap(called -> alerts.recordNotice(alert.getId(), alert.getOrganisationId(), key, now, called ? null : NOBODY_CALLED).thenReturn(called))
+                        .onErrorResume(UpstreamUnavailableException.class, failure -> {
+                            log.warn("[ALERTING] Nobody could be called about alert {}: {}", alert.getId(), failure.getMessage());
                             return alerts.recordNotice(alert.getId(), alert.getOrganisationId(), key, null, failure.getMessage()).thenReturn(false);
                         }) : Mono.just(false));
     }

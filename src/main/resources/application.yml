@@ -12,6 +12,8 @@ micronaut:
         url: ${HEALTH_MONITORING_SERVICE_URL:`http://localhost:8103`}
       incident-service:
         url: ${INCIDENT_SERVICE_URL:`http://localhost:8098`}
+      it-on-call-service:
+        url: ${IT_ON_CALL_SERVICE_URL:`http://localhost:8119`}
 
   server:
     port: ${MICRONAUT_SERVER_PORT:8104}
@@ -82,3 +84,6 @@ thinklab:
       PROCUREMENT:
         url: ${PROCUREMENT_SERVICE_URL:`http://localhost:8114`}
         path: /it-procurement/v1
+      VULNERABILITY:
+        url: ${VULNERABILITY_REGISTRY_SERVICE_URL:`http://localhost:8120`}
+        path: /it-vulnerability-registry/v1
