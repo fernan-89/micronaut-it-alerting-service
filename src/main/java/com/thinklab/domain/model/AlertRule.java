@@ -213,7 +213,8 @@ public class AlertRule {
     public enum Source {
         HEALTH_CHECK("check", AlertClass.AVAILABILITY), BACKUP("backup policy", AlertClass.PROTECTION), PATCH("patch policy", AlertClass.PROTECTION),
         CAPACITY("capacity policy", AlertClass.CAPACITY), VENDOR("vendor agreement", AlertClass.CONTRACT), LICENSE("software licence", AlertClass.CONTRACT), DR("recovery plan", AlertClass.PROTECTION),
-        CLOUD_INVENTORY("cloud resource", AlertClass.AVAILABILITY), PROCUREMENT("purchase order", AlertClass.CONTRACT);
+        CLOUD_INVENTORY("cloud resource", AlertClass.AVAILABILITY), PROCUREMENT("purchase order", AlertClass.CONTRACT),
+        VULNERABILITY("vulnerability", AlertClass.PROTECTION);
 
         private final String noun;
         private final AlertClass defaultClass;
@@ -246,8 +247,10 @@ public class AlertRule {
      * the address, and only names that start with {@code THINKLAB_ALERT_HOOK_}): so no address or secret is stored, shown or audited.
      * {@code escalateAfterMinutes} is how long an incident may stay unacknowledged before the escalation target is told; {@code reopenWithinMinutes}
      * is how soon after a resolution the same check going down again reopens that alert instead of opening a new one (0 = never).
+     * {@code onCallScheduleId} is the schedule of it-on-call whose people are called about the incident (ADR-045).
      */
-    public record Options(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, int reopenWithinMinutes, AlertClass alertClass, Component component) {
+    public record Options(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, int reopenWithinMinutes, AlertClass alertClass, Component component,
+                          UUID onCallScheduleId) {
 
         public static final Options NONE = new Options(null, null, null, 0);
         public static final int MAX_MINUTES = 1440;
@@ -256,17 +259,18 @@ public class AlertRule {
 
         /** Without a classification: the class falls back to the one of the source, the component stays unsaid. */
         public Options(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, int reopenWithinMinutes) {
-            this(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes, null, null);
+            this(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes, null, null, null);
         }
 
         /** The options a request asked for; a reopen time left out is the default. */
         public static Options of(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, Integer reopenWithinMinutes) {
-            return of(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes, null, null);
+            return of(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes, null, null, null);
         }
 
-        /** The same with the classification the request named (either may be left out). */
-        public static Options of(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, Integer reopenWithinMinutes, AlertClass alertClass, Component component) {
-            return new Options(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes != null ? reopenWithinMinutes : DEFAULT_REOPEN_MINUTES, alertClass, component);
+        /** The same with the classification and the on-call schedule that the request named (any may be left out). */
+        public static Options of(String notifyTarget, String escalateTarget, Integer escalateAfterMinutes, Integer reopenWithinMinutes, AlertClass alertClass, Component component,
+                                 UUID onCallScheduleId) {
+            return new Options(notifyTarget, escalateTarget, escalateAfterMinutes, reopenWithinMinutes != null ? reopenWithinMinutes : DEFAULT_REOPEN_MINUTES, alertClass, component, onCallScheduleId);
         }
 
         void validate() {

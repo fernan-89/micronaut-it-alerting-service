@@ -30,6 +30,7 @@ public class AlertRuleDocument {
     private UUID requesterId;
     private String notifyTarget;
     private String escalateTarget;
+    private UUID onCallScheduleId;
     private Integer escalateAfterMinutes;
     private int reopenWithinMinutes;
     private String alertClass;
@@ -57,6 +58,9 @@ public class AlertRuleDocument {
     public void setRequesterId(UUID requesterId) { this.requesterId = requesterId; }
     public String getNotifyTarget() { return notifyTarget; }
     public void setNotifyTarget(String notifyTarget) { this.notifyTarget = notifyTarget; }
+    public UUID getOnCallScheduleId() { return onCallScheduleId; }
+    public void setOnCallScheduleId(UUID onCallScheduleId) { this.onCallScheduleId = onCallScheduleId; }
+
     public String getEscalateTarget() { return escalateTarget; }
     public void setEscalateTarget(String escalateTarget) { this.escalateTarget = escalateTarget; }
     public Integer getEscalateAfterMinutes() { return escalateAfterMinutes; }
@@ -106,6 +110,7 @@ public class AlertRuleDocument {
             doc.setRequesterId(rule.getRequesterId());
             doc.setNotifyTarget(rule.getOptions().notifyTarget());
             doc.setEscalateTarget(rule.getOptions().escalateTarget());
+            doc.setOnCallScheduleId(rule.getOptions().onCallScheduleId());
             doc.setEscalateAfterMinutes(rule.getOptions().escalateAfterMinutes());
             doc.setReopenWithinMinutes(rule.getOptions().reopenWithinMinutes());
             doc.setAlertClass(rule.getOptions().alertClass() != null ? rule.getOptions().alertClass().name() : null);
@@ -122,7 +127,7 @@ public class AlertRuleDocument {
                     doc.getRequesterId(),
                     new AlertRule.Options(doc.getNotifyTarget(), doc.getEscalateTarget(), doc.getEscalateAfterMinutes(), doc.getReopenWithinMinutes(),
                             doc.getAlertClass() != null ? AlertRule.AlertClass.valueOf(doc.getAlertClass()) : null,
-                            doc.getComponent() != null ? AlertRule.Component.valueOf(doc.getComponent()) : null), RuleStatus.valueOf(doc.getStatus()), doc.getCreatedAt(), doc.getUpdatedAt(),
+                            doc.getComponent() != null ? AlertRule.Component.valueOf(doc.getComponent()) : null, doc.getOnCallScheduleId()), RuleStatus.valueOf(doc.getStatus()), doc.getCreatedAt(), doc.getUpdatedAt(),
                     doc.getAuditTrail().stream().map(AuditEntryDocument::toDomain).collect(Collectors.toList()));
         }
     }

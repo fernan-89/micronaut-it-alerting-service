@@ -35,5 +35,7 @@ public record InitiateAlertRuleRequest(
         /** What kind of trouble the rule's alerts are; left out means the class of the source (ADR-040). */
         @Nullable AlertClass alertClass,
         /** The part of the estate the rule's alerts are about; left out means unsaid. */
-        @Nullable Component component
+        @Nullable Component component,
+        /** The schedule of it-on-call whose people are called about the incident (ADR-045); left out means nobody is called. */
+        @Nullable UUID onCallScheduleId
 ) {}

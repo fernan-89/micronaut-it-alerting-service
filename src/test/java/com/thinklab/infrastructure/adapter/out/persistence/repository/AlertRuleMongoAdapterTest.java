@@ -179,10 +179,11 @@ class AlertRuleMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("saving a classified rule writes its class and component")
+    @DisplayName("saving a classified rule writes its class, its component and its on-call schedule")
     void saveClassified() {
+        UUID schedule = UUID.randomUUID();
         AlertRule rule = AlertRule.createNew(UUID.randomUUID(), org, "Disks", AlertRule.Source.CAPACITY, null, Severity.HIGH, Severity.MEDIUM, UUID.randomUUID(),
-                AlertRule.Options.of(null, null, null, null, AlertRule.AlertClass.CAPACITY, AlertRule.Component.STORAGE), "op");
+                AlertRule.Options.of(null, null, null, null, AlertRule.AlertClass.CAPACITY, AlertRule.Component.STORAGE, schedule), "op");
         rule.pause("op");
         when(rules.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)));
         AlertRuleMongoRepositoryAdapter adapter = new AlertRuleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
@@ -192,7 +193,7 @@ class AlertRuleMongoAdapterTest {
         ArgumentCaptor<Bson> update = ArgumentCaptor.forClass(Bson.class);
         verify(rules).updateOne(any(Bson.class), update.capture());
         String text = update.getValue().toString();
-        assertTrue(text.contains("alertClass") && text.contains("STORAGE"));
+        assertTrue(text.contains("alertClass") && text.contains("STORAGE") && text.contains(schedule.toString()));
     }
 
     @Test

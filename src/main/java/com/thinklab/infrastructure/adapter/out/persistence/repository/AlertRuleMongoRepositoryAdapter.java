@@ -81,6 +81,7 @@ public class AlertRuleMongoRepositoryAdapter implements AlertRuleRepository {
                 Updates.set("notifyTarget", rule.getOptions().notifyTarget()),
                 Updates.set("escalateTarget", rule.getOptions().escalateTarget()),
                 Updates.set("escalateAfterMinutes", rule.getOptions().escalateAfterMinutes()),
+                Updates.set("onCallScheduleId", rule.getOptions().onCallScheduleId()),
                 Updates.set("reopenWithinMinutes", rule.getOptions().reopenWithinMinutes()),
                 Updates.set("alertClass", rule.getOptions().alertClass() != null ? rule.getOptions().alertClass().name() : null),
                 Updates.set("component", rule.getOptions().component() != null ? rule.getOptions().component().name() : null),
