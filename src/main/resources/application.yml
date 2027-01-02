@@ -41,7 +41,8 @@ thinklab:
     client-secret: ${THINKLAB_CLIENT_SECRET:}
 
   # ----------------------------------------------------------------------------------------------
-  # Event backbone (kit ADR-003). This service neither publishes nor consumes events. The kit still wires the backbone, off by default; set THINKLAB_EVENTS_ENABLED=true to consume from NATS JetStream locally.
+  # Event backbone (kit ADR-003): publishes when one is opened, changes status or ends (ADR-046), for the integration hub.
+  # Off by default; set THINKLAB_EVENTS_ENABLED=true to publish to NATS JetStream locally.
   # ----------------------------------------------------------------------------------------------
   events:
     enabled: ${THINKLAB_EVENTS_ENABLED:false}

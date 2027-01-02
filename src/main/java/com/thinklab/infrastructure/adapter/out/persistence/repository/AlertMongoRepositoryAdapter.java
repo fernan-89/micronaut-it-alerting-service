@@ -13,6 +13,7 @@ import com.thinklab.domain.repository.AlertRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AlertPersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AlertDocument.AuditEntryDocument;
+import com.thinklab.infrastructure.adapter.out.event.StateChangeEvents;
 import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoFailures;
 import com.thinklab.kit.data.MongoPages;
@@ -48,9 +49,11 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
     private static final String FIELD_STATUS = "status";
 
     private final ServiceDatabase database;
+    private final StateChangeEvents events;
 
-    public AlertMongoRepositoryAdapter(ServiceDatabase database) {
+    public AlertMongoRepositoryAdapter(ServiceDatabase database, StateChangeEvents events) {
         this.database = database;
+        this.events = events;
     }
 
     private MongoCollection<AlertDocument> getCollection() {
@@ -62,7 +65,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
         log.debug("[PERSISTENCE] Monolithic create for Alert Aggregate: {}", alert.getId());
 
         return Mono.from(getCollection().insertOne(AlertPersistenceMapper.toDocument(alert)))
-                .map(result -> alert)
+                .flatMap(result -> events.publish(alert.getOrganisationId(), alert.getId(), null, alert.getStatus()).thenReturn(alert))
                 .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertException("An alert is already open for that check."));
     }
 
@@ -112,7 +115,7 @@ public class AlertMongoRepositoryAdapter implements AlertRepository {
         return Mono.from(getCollection().updateOne(guard, update))
                 .flatMap(result -> result.getMatchedCount() == 0
                         ? Mono.error(new InvalidAlertStatusException("Alert was changed by someone else while this change was being recorded; read it again and retry."))
-                        : Mono.<Void>empty())
+                        : events.publish(alert.getOrganisationId(), alert.getId(), expectedStatus, alert.getStatus()))
                 .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateAlertException("An alert is already open for that check."));
     }
 
