@@ -29,6 +29,8 @@ outage of one check, opened and resolved by this service itself, never by hand.
   Sent once whatever the number of instances, https only, a failure is kept on the alert and never fails the evaluation.
 - **People on call are called** (ADR-045): a rule may name a schedule of `it-on-call` in `onCallScheduleId`. As soon as the incident exists it goes there, once
   per cycle of the outage; who is called, by which level and until when is of that service. Tried for ten minutes when it does not answer.
+- **The platform is told** (ADR-046) when an alert is opened, changes status or ends, with `THINKLAB_EVENTS_ENABLED` on: `alert.opened`, `alert.changed`, `alert.closed`, through the outbox, for the
+  integration hub. Only what it is and how it stands, never a word that somebody wrote.
 - **Alerting reads every registry through one contract** (ADR-044, platform ADR-001): each registry judges its own promises and answers
   `GET <registry>/promises/retrieve?changedWithinDays=&limit=` with a verdict (`BROKEN`, `KEPT`, `NOT_JUDGED`), a fixed code when broken, its status and
   when it changed; alerting only turns `BROKEN` into DOWN, `KEPT` into UP, and the code into the alert's error. A new source is an entry of
@@ -118,7 +120,7 @@ Do not put personal data in a rule name: it is stored with the rule.
 
 001 hexagonal architecture · 005 UUID identity sovereignty and audit tracing · 013 BIAN conventions · 019 HTTP 409 for state conflicts ·
 030 one alert and one incident per outage, found by polling · 031 upstreams through public routes · 032 staff only · 033 guarded writes and
-unique backstops · 034 reopen a resolved alert when the check flaps · 035 maintenance windows · 036 webhook notices and escalation · 037 alert on broken promises · 038 alert on agreements about to end · 039 alert on licences over their limit · 040 alerts are classified from a fixed list · 041 alert on recovery plans that stop being ready · 042 alert on cloud resources that go missing · 043 alert on purchase orders that are late · 044 alerting reads the promises contract · 045 the people on call, and vulnerabilities past their deadline.
+unique backstops · 034 reopen a resolved alert when the check flaps · 035 maintenance windows · 036 webhook notices and escalation · 037 alert on broken promises · 038 alert on agreements about to end · 039 alert on licences over their limit · 040 alerts are classified from a fixed list · 041 alert on recovery plans that stop being ready · 042 alert on cloud resources that go missing · 043 alert on purchase orders that are late · 044 alerting reads the promises contract · 045 the people on call, and vulnerabilities past their deadline · 046 events when the status changes.
 
 ## Shared code
 
